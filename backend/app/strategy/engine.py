@@ -40,6 +40,7 @@ from typing import Callable
 import polars as pl
 
 from app.config import paths
+from app.security import trusted_strategy_code_enabled
 from app.strategy.safety import validate_safety
 
 log = logging.getLogger("workbench.strategy")
@@ -105,6 +106,8 @@ class StrategyEngine:
             self._strategies.clear()
             self._load_errors.clear()
             for d in self._dirs:
+                if d != BUILTIN_DIR and not trusted_strategy_code_enabled():
+                    continue
                 if not d.exists():
                     continue
                 for f in sorted(d.glob("*.py")):
@@ -122,6 +125,8 @@ class StrategyEngine:
         try:
             code = f.read_text()
             if source != "builtin":
+                if not trusted_strategy_code_enabled():
+                    raise ValueError("trusted strategy code is disabled")
                 err = validate_safety(code)
                 if err:
                     raise ValueError(f"safety check failed: {err}")

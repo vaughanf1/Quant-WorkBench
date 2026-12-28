@@ -13,7 +13,9 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from app.security import resolve_static_file, trusted_strategy_code_enabled
 
 from app.api import stream as stream_api
 from app.api.routes import router as api_router
@@ -45,15 +47,17 @@ app.include_router(stream_api.router, prefix="/api")
 
 # ---- AI strategy builder (kept here to keep the router import-light) --------
 class GenerateBody(BaseModel):
-    description: str
+    description: str = Field(min_length=1, max_length=8_000)
 
 
 class SaveCodeBody(BaseModel):
-    code: str
+    code: str = Field(min_length=1, max_length=32_000)
 
 
 @app.post("/api/strategies/generate")
 def generate_strategy(body: GenerateBody):
+    if not trusted_strategy_code_enabled():
+        raise HTTPException(403, "Trusted strategy code is disabled")
     from app.strategy import ai_generator
 
     if not settings.anthropic_api_key:
@@ -63,6 +67,8 @@ def generate_strategy(body: GenerateBody):
 
 @app.post("/api/strategies/save-code")
 def save_strategy_code(body: SaveCodeBody):
+    if not trusted_strategy_code_enabled():
+        raise HTTPException(403, "Trusted strategy code is disabled")
     from app.strategy import ai_generator
 
     result = ai_generator.save_generated(body.code)
@@ -78,7 +84,7 @@ if _DIST.exists():
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
-        candidate = _DIST / path
-        if path and candidate.is_file():
+        candidate = resolve_static_file(_DIST, path)
+        if candidate is not None:
             return FileResponse(candidate)
         return FileResponse(_DIST / "index.html")

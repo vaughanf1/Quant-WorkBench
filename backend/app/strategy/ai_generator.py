@@ -12,6 +12,7 @@ import logging
 import re
 
 from app.config import paths, settings
+from app.security import trusted_strategy_code_enabled
 from app.strategy.engine import get_engine
 from app.strategy.safety import validate_safety
 from app.indicators.pipeline import ENRICHED_FIELDS, SIGNAL_COLUMNS
@@ -121,6 +122,9 @@ def generate(description: str) -> dict:
 
 def save_generated(code: str) -> dict:
     """Validate and persist to data/strategies/ai/<id>.py, then hot-reload."""
+    if not trusted_strategy_code_enabled():
+        return {"code": "", "meta": None, "valid": False,
+                "error": "trusted strategy code is disabled"}
     result = validate_code(code)
     if not result["valid"]:
         return result

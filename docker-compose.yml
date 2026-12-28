@@ -2,7 +2,7 @@ services:
   app:
     build: .
     ports:
-      - "${PORT:-3018}:3018"
+      - "127.0.0.1:${PORT:-3018}:3018"
     volumes:
       # data lives on the host so a rebuild never loses parquet/rules/alerts
       - ./data:/app/data
@@ -11,4 +11,5 @@ services:
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
       - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ALLOW_TRUSTED_STRATEGY_CODE=${ALLOW_TRUSTED_STRATEGY_CODE:-false}
     restart: unless-stopped
